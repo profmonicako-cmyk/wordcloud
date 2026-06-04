@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>即時文字雲 - 學生提交</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .card {
+    background: #fff;
+    border-radius: 20px;
+    padding: 36px 32px;
+    max-width: 440px;
+    width: 100%;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+  }
+  h1 { margin: 0 0 8px; font-size: 26px; color: #333; }
+  p.hint { margin: 0 0 24px; color: #777; font-size: 15px; }
+  input {
+    width: 100%;
+    padding: 14px 16px;
+    font-size: 18px;
+    border: 2px solid #e0e0e0;
+    border-radius: 12px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  input:focus { border-color: #667eea; }
+  button {
+    margin-top: 14px;
+    width: 100%;
+    padding: 14px;
+    font-size: 17px;
+    font-weight: 600;
+    color: #fff;
+    background: linear-gradient(135deg, #667eea, #764ba2);
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform .1s, opacity .2s;
+  }
+  button:active { transform: scale(0.98); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .status {
+    margin-top: 16px;
+    text-align: center;
+    font-size: 14px;
+    min-height: 20px;
+  }
+  .status.ok { color: #2e7d32; }
+  .status.err { color: #c62828; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>📝 即時文字雲</h1>
+    <p class="hint">輸入一個關鍵字，分享你的想法</p>
+    <input id="word" type="text" placeholder="例如：開心、努力、合作" maxlength="20" autocomplete="off">
+    <button id="submit">送出</button>
+    <div id="status" class="status"></div>
+  </div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+  import { getFirestore, collection, addDoc, serverTimestamp }
+    from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+  import { firebaseConfig } from "./firebase-config.js";
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const wordEl = document.getElementById("word");
+  const btn = document.getElementById("submit");
+  const statusEl = document.getElementById("status");
+
+  async function send() {
+    const text = wordEl.value.trim();
+    if (!text) { return; }
+    btn.disabled = true;
+    statusEl.className = "status";
+    statusEl.textContent = "送出中…";
+    try {
+      await addDoc(collection(db, "wordcloud_words"), {
+        text,
+        created_at: serverTimestamp()
+      });
+      statusEl.className = "status ok";
+      statusEl.textContent = "✅ 已送出！可繼續輸入下一個";
+      wordEl.value = "";
+      wordEl.focus();
+    } catch (e) {
+      console.error(e);
+      statusEl.className = "status err";
+      statusEl.textContent = "❌ 送出失敗：" + e.message;
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  btn.addEventListener("click", send);
+  wordEl.addEventListener("keydown", e => { if (e.key === "Enter") send(); });
+  wordEl.focus();
+</script>
+</body>
+</html>

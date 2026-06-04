@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>即時文字雲</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: radial-gradient(ellipse at top, #1a1a2e, #0f0f1e);
+    color: #fff;
+    overflow: hidden;
+  }
+  header {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    padding: 14px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(180deg, rgba(0,0,0,0.5), transparent);
+    z-index: 10;
+  }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: 2px; }
+  .stats { font-size: 14px; opacity: 0.8; }
+  #cloud {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px 24px;
+    padding: 80px 40px 40px;
+  }
+  .word {
+    display: inline-block;
+    font-weight: 800;
+    line-height: 1;
+    transition: all .8s cubic-bezier(.34,1.56,.64,1);
+    text-shadow: 0 4px 20px rgba(0,0,0,0.6);
+    animation: pop .6s ease-out;
+  }
+  @keyframes pop {
+    from { transform: scale(0); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .empty {
+    text-align: center;
+    opacity: 0.5;
+    font-size: 20px;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>☁️ 即時文字雲</h1>
+    <div class="stats"><span id="count">0</span> 筆 · <span id="unique">0</span> 個關鍵字</div>
+  </header>
+  <div id="cloud"><div class="empty">等待第一個關鍵字…</div></div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+  import { getFirestore, collection, onSnapshot }
+    from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+  import { firebaseConfig } from "./firebase-config.js";
+
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+
+  const cloudEl = document.getElementById("cloud");
+  const countEl = document.getElementById("count");
+  const uniqueEl = document.getElementById("unique");
+
+  const colors = ["#ff6b9d", "#feca57", "#48dbfb", "#1dd1a1", "#a29bfe", "#fd79a8", "#fdcb6e", "#74b9ff", "#55efc4"];
+
+  onSnapshot(collection(db, "wordcloud_words"), (snap) => {
+    const counts = new Map();
+    snap.forEach(doc => {
+      const t = (doc.data().text || "").trim();
+      if (!t) return;
+      counts.set(t, (counts.get(t) || 0) + 1);
+    });
+
+    countEl.textContent = snap.size;
+    uniqueEl.textContent = counts.size;
+
+    if (counts.size === 0) {
+      cloudEl.innerHTML = '<div class="empty">等待第一個關鍵字…</div>';
+      return;
+    }
+
+    const sorted = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+    const max = sorted[0][1];
+    const min = sorted[sorted.length - 1][1];
+
+    cloudEl.innerHTML = "";
+    sorted.forEach(([text, n], i) => {
+      const ratio = max === min ? 0.5 : (n - min) / (max - min);
+      const size = 28 + ratio * 92;       // 28px ~ 120px
+      const color = colors[i % colors.length];
+      const rot = (Math.random() - 0.5) * 12;
+      const span = document.createElement("span");
+      span.className = "word";
+      span.textContent = text;
+      span.style.fontSize = size + "px";
+      span.style.color = color;
+      span.style.transform = `rotate(${rot}deg)`;
+      span.title = `${text}：${n} 次`;
+      cloudEl.appendChild(span);
+    });
+  }, (err) => {
+    console.error(err);
+    cloudEl.innerHTML = '<div class="empty">❌ 連線失敗：' + err.message + '</div>';
+  });
+</script>
+</body>
+</html>
